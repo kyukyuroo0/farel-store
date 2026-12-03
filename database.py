@@ -320,3 +320,72 @@ def get_recent_transactions():
     connection.close()
 
     return transactions
+
+def get_daily_sales():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT
+            DATE(transaction_date) AS tanggal,
+            SUM(total) AS pendapatan
+        FROM transactions
+        GROUP BY DATE(transaction_date)
+        ORDER BY tanggal ASC
+    """)
+
+    sales = cursor.fetchall()
+    connection.close()
+
+    return sales
+
+
+def get_sales_by_period(period):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    if period == "Harian":
+        query = """
+            SELECT
+                DATE(transaction_date) AS tanggal,
+                SUM(total) AS pendapatan
+            FROM transactions
+            GROUP BY DATE(transaction_date)
+            ORDER BY tanggal ASC
+        """
+
+    elif period == "Mingguan":
+        query = """
+            SELECT
+                DATE(
+                    transaction_date,
+                    '-' || (
+                        (CAST(STRFTIME('%w', transaction_date) AS INTEGER) + 6) % 7
+                    ) || ' days'
+                ) AS minggu,
+                SUM(total) AS pendapatan
+            FROM transactions
+            GROUP BY minggu
+            ORDER BY minggu ASC
+        """
+
+    elif period == "Bulanan":
+        query = """
+            SELECT
+                STRFTIME('%Y-%m', transaction_date) AS bulan,
+                SUM(total) AS pendapatan
+            FROM transactions
+            GROUP BY bulan
+            ORDER BY bulan ASC
+        """
+
+    else:
+        connection.close()
+        raise ValueError("Periode tidak valid.")
+
+    cursor.execute(query)
+    sales = cursor.fetchall()
+
+    connection.close()
+
+    return sales

@@ -5,21 +5,27 @@ import pandas as pd
 from database import (
     init_db,
     get_dashboard_stats,
-    get_recent_transactions
+    get_recent_transactions,
+    get_sales_by_period
 )
+
 from products import show_products
 from cashier import show_cashier
 from history import show_history
+from style import apply_custom_style
 
 
-# Konfigurasi halaman
+# =========================
+# KONFIGURASI HALAMAN
+# =========================
+
 st.set_page_config(
     page_title="Farel Store",
     page_icon="🛒",
     layout="wide"
 )
 
-# Inisialisasi database
+apply_custom_style()
 init_db()
 
 
@@ -54,47 +60,159 @@ st.sidebar.caption("Aplikasi Kasir Python")
 
 if menu == "Dashboard":
 
-    st.title("🏪 Dashboard Farel Store")
+    st.title("🛒 FAREL STORE")
 
-    st.write(
-        "Selamat datang di Sistem Informasi Kasir Farel Store!"
-    )
+    with st.container(border=True):
+        st.subheader("Selamat Datang di FAREL STORE! 👋")
+        st.write(
+            "Kelola penjualan, produk, dan pantau "
+            "perkembangan toko melalui dashboard ini."
+        )
+        st.caption("Sistem Informasi Kasir dan Manajemen Toko")
 
     st.divider()
+
+    # =========================
+    # RINGKASAN BISNIS
+    # =========================
+
+    st.subheader("📊 Ringkasan Bisnis")
 
     stats = get_dashboard_stats()
 
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
-        st.metric(
-            label="Total Transaksi",
-            value=stats["total_transactions"],
-            help="Jumlah seluruh transaksi"
-        )
+        with st.container(border=True):
+            st.caption("🛒 TOTAL TRANSAKSI")
+            st.metric(
+                "Transaksi",
+                stats["total_transactions"],
+                label_visibility="collapsed"
+            )
+            st.caption("Jumlah seluruh transaksi")
 
     with col2:
-        st.metric(
-            label="Total Pendapatan",
-            value=f"Rp{stats['total_revenue']:,}",
-            help="Akumulasi seluruh penjualan"
-        )
+        with st.container(border=True):
+            st.caption("💰 TOTAL PENDAPATAN")
+            st.metric(
+                "Pendapatan",
+                f"Rp{stats['total_revenue']:,}",
+                label_visibility="collapsed"
+            )
+            st.caption("Akumulasi seluruh penjualan")
 
     with col3:
-        st.metric(
-            label="Jumlah Produk",
-            value=stats["total_products"],
-            help="Jumlah jenis produk terdaftar"
-        )
+        with st.container(border=True):
+            st.caption("📦 JUMLAH PRODUK")
+            st.metric(
+                "Produk",
+                stats["total_products"],
+                label_visibility="collapsed"
+            )
+            st.caption("Jenis produk terdaftar")
 
     with col4:
-        st.metric(
-            label="Total Stok",
-            value=stats["total_stock"],
-            help="Jumlah seluruh stok produk"
-        )
+        with st.container(border=True):
+            st.caption("🏪 TOTAL STOK")
+            st.metric(
+                "Stok",
+                stats["total_stock"],
+                label_visibility="collapsed"
+            )
+            st.caption("Seluruh stok produk")
 
     st.divider()
+
+    # =========================
+    # GRAFIK PENDAPATAN
+    # =========================
+
+    st.subheader("📈 Analisis Pendapatan")
+
+    chart_col, info_col = st.columns([2, 1])
+
+    with chart_col:
+
+        with st.container(border=True):
+
+            period = st.segmented_control(
+                "Periode Penjualan",
+                options=["Harian", "Mingguan", "Bulanan"],
+                default="Harian",
+                key="sales_period"
+            )
+
+            if period is not None:
+
+                sales = get_sales_by_period(period)
+
+                if sales:
+
+                    sales_df = pd.DataFrame(
+                        sales,
+                        columns=["Tanggal", "Pendapatan"]
+                    )
+
+                    if period == "Harian":
+                        sales_df["Tanggal"] = pd.to_datetime(
+                            sales_df["Tanggal"]
+                        ).dt.strftime("%d-%m-%Y")
+
+                    elif period == "Mingguan":
+                        sales_df["Tanggal"] = pd.to_datetime(
+                            sales_df["Tanggal"]
+                        ).dt.strftime("%d-%m-%Y")
+
+                    total_period = sales_df["Pendapatan"].sum()
+
+                    st.metric(
+                        "Total Pendapatan",
+                        f"Rp{total_period:,}"
+                    )
+
+                    st.bar_chart(
+                        sales_df,
+                        x="Tanggal",
+                        y="Pendapatan",
+                        height=280,
+                        use_container_width=True
+                    )
+
+                else:
+                    st.info(
+                        f"Belum ada data penjualan untuk "
+                        f"periode {period.lower()}."
+                    )
+
+    with info_col:
+
+        with st.container(border=True):
+
+            st.markdown("#### 💰 Ringkasan Penjualan")
+
+            st.metric(
+                "Total Pendapatan",
+                f"Rp{stats['total_revenue']:,}"
+            )
+
+            st.metric(
+                "Total Transaksi",
+                stats["total_transactions"]
+            )
+
+            st.metric(
+                "Rata-rata Transaksi",
+                f"Rp{int(stats['total_revenue'] / stats['total_transactions']):,}"
+                if stats["total_transactions"] > 0
+                else "Rp0"
+            )
+
+    st.divider()
+
+    # =========================
+    # TRANSAKSI TERBARU
+    # =========================
 
     st.subheader("📋 Transaksi Terbaru")
 
